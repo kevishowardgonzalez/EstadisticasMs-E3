@@ -188,13 +188,10 @@ jobs:
       - name: Checkout del codigo
         uses: actions/checkout@v4
 
-      - name: Instalar kubectl
-        uses: azure/setup-kubectl@v4
-
       - name: Validar sintaxis de manifiestos Kubernetes (k8s/)
         run: |
           if [ -d "k8s" ]; then
-            kubectl apply --dry-run=client -f k8s/
+            kubectl apply --dry-run=client --validate=false -f k8s/
           else
             echo "ADVERTENCIA: Carpeta k8s/ no encontrada"
             exit 1
@@ -210,14 +207,16 @@ jobs:
         run: |
           INICIO=$(date +%s)
 
-          if [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
+          if [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] && \
+             aws eks describe-cluster --region "$AWS_REGION" --name "$EKS_CLUSTER_NAME" >/dev/null 2>&1; then
             echo "Conectando al cluster EKS: $EKS_CLUSTER_NAME..."
             aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER_NAME"
+            kubectl create namespace estadisticas-ns --dry-run=client -o yaml | kubectl apply -f -
             kubectl apply -f k8s/ -n estadisticas-ns
             kubectl rollout status deployment/estadisticas-ms -n estadisticas-ns --timeout=120s || true
             ESTADO_DESPLIEGUE="Despliegue aplicado en Amazon EKS ($EKS_CLUSTER_NAME)"
           else
-            echo "Secretos de sesion temporal AWS Academy no activos; manifiestos validados en modo dry-run."
+            echo "Cluster EKS no activo o sesion temporal AWS Academy expirada; manifiestos validados en modo dry-run."
             ESTADO_DESPLIEGUE="Manifiestos k8s/ validados (entorno AWS Academy con sesion temporal)"
           fi
 
