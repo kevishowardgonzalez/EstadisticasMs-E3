@@ -203,7 +203,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           AWS_REGION: us-east-1
-          EKS_CLUSTER_NAME: EstadisticasEKS
+          EKS_CLUSTER_NAME: EstadisticaEKS
         run: |
           INICIO=$(date +%s)
 
