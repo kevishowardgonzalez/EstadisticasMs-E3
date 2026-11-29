@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   # 1. Pruebas y cobertura JaCoCo (IE3 / IE5)
@@ -117,7 +118,7 @@ jobs:
             -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
             -Dsonar.qualitygate.wait=true
 
-  # 4. Construccion y Validacion en Contenedor (Smoke Test)
+  # 4. Construccion, Publicacion en GHCR y Validacion (Smoke Test)
   build-and-smoke-test:
     name: Construccion Docker y Smoke Test
     runs-on: ubuntu-latest
@@ -127,11 +128,19 @@ jobs:
       - name: Checkout del codigo
         uses: actions/checkout@v4
 
+      - name: Iniciar sesion en GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Construir imagen Docker
         run: |
           docker build \
             -t estadisticas-ms:latest \
-            -t estadisticas-ms:${{ github.sha }} .
+            -t ghcr.io/kevishowardgonzalez/estadisticas-ms:latest \
+            -t ghcr.io/kevishowardgonzalez/estadisticas-ms:${{ github.sha }} .
 
       - name: Crear credenciales temporales seguras
         run: |
@@ -176,6 +185,12 @@ jobs:
       - name: Detener contenedores de prueba
         if: always()
         run: docker compose down -v --remove-orphans
+
+      - name: Publicar imagen Docker en GHCR
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        run: |
+          docker push ghcr.io/kevishowardgonzalez/estadisticas-ms:latest
+          docker push ghcr.io/kevishowardgonzalez/estadisticas-ms:${{ github.sha }}
 
   # 5. Despliegue Orquestado en Kubernetes / EKS y Metricas CI/CD (IE2 / IE3)
   deploy-kubernetes:
