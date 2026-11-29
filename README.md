@@ -1,95 +1,48 @@
- 
+## Observabilidad, Seguridad y Toma de Decisiones (IE4)
 
-Evaluación Parcial N°3 (EP3) — DevOps: Observabilidad, Orquestación y Gobernanza CI/CD
+Para que nuestro microservicio **EstadisticasMs** funcione de forma confiable en la nube, integramos herramientas automáticas de revisión, pruebas y monitoreo dentro de nuestro flujo de trabajo en GitHub Actions. De esta manera, ningún cambio llega a los usuarios sin haber sido validado antes.
 
-Asignatura: DevOps (DOY0101)
+### 1. ¿Cómo se integran las herramientas en el flujo de trabajo?
 
-Microservicio: Estadísticas (EstadisticasMs-E3)
+Cada vez que subimos un cambio al repositorio, el pipeline ejecuta automáticamente las siguientes etapas en orden:
 
-Repositorio: kevishowardgonzalez/EstadisticasMs-E3
+1. **Pruebas y cobertura (JUnit + JaCoCo):** Verifica que el código haga lo que corresponde y mide qué porcentaje del proyecto está cubierto por pruebas automáticas.
+2. **Revisión de seguridad (Snyk):** Analiza las librerías del proyecto para detectar fallas de seguridad conocidas antes de empaquetar la aplicación.
+3. **Calidad del código (SonarCloud):** Revisa que el código sea limpio, sin errores ocultos ni malas prácticas, bloqueando el avance si no cumple con los estándares mínimos (Quality Gate).
+4. **Empaquetado y publicación (Docker + GitHub Container Registry):** Crea la imagen del microservicio, realiza una prueba rápida de funcionamiento (Smoke Test) y la deja disponible en la nube.
+5. **Despliegue y monitoreo (AWS EKS + AWS CloudWatch):** Publica el microservicio en nuestro clúster de Kubernetes con dos réplicas activas y registra en tiempo real el uso de procesador (CPU), el estado de los contenedores y los registros de actividad (logs).
 
-Infraestructura Cloud: AWS Academy Learner Lab (us-east-1)
+### 2. ¿Cómo nos ayudan estas herramientas a tomar decisiones técnicas?
 
-1. Descripción General del Proyecto
+Gracias a los paneles de control y reportes automáticos, el equipo ya no toma decisiones a ciegas, sino basándose en datos reales:
 
-Este repositorio contiene la implementación de prácticas de monitoreo, observabilidad, despliegue orquestado en la nube, dashboards de métricas y gobernanza automatizada en el pipeline CI/CD para el microservicio Estadísticas. El objetivo es garantizar la disponibilidad operativa, la trazabilidad de solicitudes y el cumplimiento continuo de estándares de calidad y seguridad antes de cualquier promoción a producción.
+* **Detener cambios riesgosos a tiempo:** Si Snyk detecta una vulnerabilidad crítica o SonarCloud marca que la calidad bajó, el pipeline se detiene automáticamente. Esto nos permite corregir el problema antes de que afecte el entorno productivo.
+* **Mejorar las pruebas del código:** Al revisar el porcentaje de cobertura en SonarCloud y JaCoCo, identificamos qué partes del microservicio necesitan más pruebas antes de agregar nuevas funcionalidades.
+* **Controlar el rendimiento y escalar recursos:** Con el panel de **AWS CloudWatch (`MonitoreoE3`)** observamos cómo responde el microservicio bajo carga (por ejemplo, cuando el uso de CPU subió a 67,4% durante las pruebas de estrés). Esto nos permite decidir si es necesario aumentar la capacidad de los servidores o agregar más réplicas.
+* **Medir la rapidez de entrega:** Con el resumen de métricas en GitHub Actions conocemos cuánto tarda cada despliegue en segundos, ayudándonos a detectar si alguna actualización volvió más lento el proceso.
 
-2. Arquitectura e Implementación por Indicador de Evaluación (Rúbrica EP3)
+---
 
-IE1 (20%) — Monitoreo y Observabilidad en AWS
+## Evidencias de Ejecución (`evidencias/`)
 
-Se configuró una arquitectura de monitoreo activo sobre infraestructura EC2 en la región us-east-1 (Practica de Monitoreo E3, instancia i-071311a8ad8a6cd4c):
+Todas las capturas de pantalla que respaldan el funcionamiento del pipeline, la seguridad, el despliegue en Amazon EKS y los paneles de monitoreo se encuentran almacenadas en la carpeta **[`evidencias/`](./evidencias)** de este repositorio, organizadas según los indicadores de la rúbrica:
 
-Recolección de Métricas y Logs: Integración mediante AWS Systems Manager (LabInstanceProfile) y el Agente de Amazon CloudWatch para capturar métricas de sistema operativo y disponibilidad en tiempo real.
+* **IE1 (Monitoreo y Logs):** Visualización de registros de actividad (logs), disponibilidad y métricas de estado del microservicio en AWS CloudWatch y Kubernetes.
+* **IE2 (Despliegue Orquestado en la Nube):** Clúster **EstadisticasEKS** activo en Amazon EKS, imagen publicada en **GitHub Packages** (`ghcr.io`), pods en estado `1/1 Running` y servicio `LoadBalancer` operativo.
+* **IE3 (Dashboards con Métricas CI/CD):** Panel **`MonitoreoE3`** en AWS CloudWatch (uso de CPU en reposo y bajo prueba de estrés), métricas de tiempo de despliegue en GitHub Actions y cobertura de pruebas en SonarCloud / JaCoCo.
+* **IE5 (Políticas de Cumplimiento):** Reglas de protección de rama (*Branch Protection*) en `main`, análisis estático de calidad en SonarCloud y escaneo de dependencias en Snyk.
+* **IE6 (Detención Automática del Pipeline):** Evidencia de bloqueo automático en GitHub Actions cuando el *Quality Gate* de SonarCloud detecta incidencias antes del despliegue.
 
-Pruebas de Estrés y Detección de Anomalías: Ejecución de pruebas de carga controlada con stress-ng, llevando la utilización de CPU al ~99.99% para validar el comportamiento del sistema bajo alta demanda.
+## Declaración de Uso de Inteligencia Artificial
 
-Alertas Automatizadas: Configuración de la alarma Alerta-CPU-Alta-E3 en CloudWatch vinculada al tópico de Amazon SNS AlarmaMonitoreoE3, enviando notificaciones automáticas por correo electrónico institucional ante umbrales críticos.
-
-IE2 (20%) — Despliegue Orquestado en la Nube (Amazon EKS + Istio + Kiali)
-
-Se aprovisionó un entorno orquestado en Kubernetes administrado en AWS para el despliegue y trazabilidad del microservicio:
-
-Clúster Kubernetes: Creación del clúster EstadisticasEKS (Kubernetes v1.37, rol IAM LabRole) respaldado por el grupo de nodos administrados nodos-estadisticas (2 nodos t3.medium en Amazon Linux 2023).
-
-Service Mesh y Observabilidad: Instalación de Istio (istioctl, perfil demo optimizado) para la gestión de tráfico y recolección de telemetría distribuida, complementado con Prometheus y Kiali para visualizar la topología de servicios, latencias, tasas de error y trazabilidad en tiempo real.
-
-Manifiestos: Los archivos de despliegue de Kubernetes e Istio se encuentran organizados en el directorio /k8s (o /manifests) de este repositorio.
-
-IE3 (10%) — Dashboards Integrados al Proceso CI/CD
-
-Se implementaron paneles visuales de control para supervisar tanto la salud operativa como el rendimiento del ciclo de entrega:
-
-Métricas de Pipeline CI/CD: Visualización de tiempos de ejecución y despliegue, resultados de pruebas automatizadas y cobertura de código en cada ejecución de GitHub Actions.
-
-Métricas de Infraestructura y Aplicación: Paneles en CloudWatch y Kiali/Prometheus con consumo de CPU/memoria, estado de pods y tasa de errores HTTP.
-
-IE4 (10%) — Documentación e Impacto en la Toma de Decisiones Técnicas
-
-La integración de observabilidad y controles automáticos en el flujo DevOps impacta directamente en la ingeniería y operación del sistema:
-
-Prevención Proactiva de Incidentes: Las alertas tempranas de CloudWatch y las métricas de latencia en Kiali permiten detectar cuellos de botella o degradación de rendimiento antes de afectar a los usuarios finales.
-
-Decisiones Basadas en Evidencia: Los datos históricos de consumo de recursos (t3.medium / t3.small) y tiempos de despliegue fundamentan el dimensionamiento adecuado de nodos y réplicas en EKS.
-
-Mejora Continua y Trazabilidad: Cada cambio en el código queda auditado mediante ejecuciones trazables del pipeline, reduciendo el tiempo medio de recuperación (MTTR) y evitando regresiones en producción.
-
-IE5 (20%) — Políticas de Cumplimiento Automatizadas
-
-Se establecieron reglas estrictas de gobernanza sobre el código fuente en GitHub:
-
-Protección de Rama (Branch Protection): La rama principal main cuenta con políticas activas que bloquean commits directos, exigiendo obligatoriamente la apertura de un Pull Request (PR) y la aprobación de los status checks configurados antes de realizar el merge.
-
-Auditoría Automatizada: Ejecución automática de análisis estático de calidad y revisión de vulnerabilidades en cada PR y push.
-
-IE6 (20%) — Interrupción Automática ante Fallas Críticas
-
-El flujo de integración continua en .github/workflows/ actúa como una compuerta de calidad (Quality Gate):
-
-Si alguna etapa crítica —pruebas unitarias, umbrales de cobertura, análisis de seguridad o construcción de imagen— detecta una falla o vulnerabilidad crítica, el pipeline interrumpe automáticamente su ejecución y bloquea la integración hacia main, protegiendo la estabilidad y seguridad del entorno productivo.
-
-3. Estructura del Repositorio
-
-├── .github/
-│   └── workflows/          # Pipelines CI/CD y validaciones automatizadas (IE3, IE5, IE6)
-├── k8s/                    # Manifiestos de despliegue Kubernetes e Istio (IE2)
-├── evidencias/             # Capturas de respaldo de AWS (CloudWatch, SNS, EKS, Istio/Kiali)
-├── src/                    # Código fuente del microservicio Estadísticas
-└── README.md               # Documentación técnica, declaración de IA y reflexiones
+Ese utilizó **Google Gemini** como herramienta de apoyo para:
+* Resolver errores de Kubernetes y GitHub Actions.
+* Guia en AWS 
+* Guia en algunos errores presentados en EKS (duplicidad de nodeS).
 
 
-4. Declaración de Uso de Inteligencia Artificial
 
- 
+---
 
-Propósito y Alcance: La IA fue utilizada exclusivamente como guía de apoyo técnico en AWS (orientación paso a paso para la configuración de servicios en AWS Academy Learner Lab, comandos de aws-cli, kubectl e istioctl, y diagnóstico de estados de aprovisionamiento) y como apoyo en la estructuración y redacción técnica de este documento README.md.
-
-Validación: La utilizacion de comandos
-
-5. Reflexiones Individuales (Redactadas sin apoyo de IA)
- "Durante esta evaluación aprendí a integrar el monitoreo, las alertas y el control del pipeline para cuidar la calidad y estabilidad del microservicio. Trabajar con AWS y GitHub me ayudó a ver cómo las reglas de protección y los bloqueos automáticos evitan errores antes de avanzar, y cómo la observabilidad permite reaccionar a tiempo cuando sube el uso de recursos. En el proyecto me encargué de configurar y validar las pruebas, el flujo de trabajo y los entornos, y me queda claro que documentar bien y revisar cada paso es clave para que todo funcione de forma ordenada."
-
-### Pasos para levantar el stack localmente
-1. **Copiar variables de entorno:**
-   ```bash
-   cp .env.example .env
+## Reflexiones 
+Esta unidad me agrado mucho profesor, espero que este bien todo.
