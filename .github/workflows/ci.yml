@@ -191,7 +191,15 @@ jobs:
       - name: Validar sintaxis de manifiestos Kubernetes (k8s/)
         run: |
           if [ -d "k8s" ]; then
-            kubectl apply --dry-run=client --validate=false -f k8s/
+            python3 -c '
+          import glob, yaml
+          files = glob.glob("k8s/*.y*ml")
+          assert files, "No se encontraron archivos YAML en k8s/"
+          for f in files:
+              with open(f) as stream:
+                  list(yaml.safe_load_all(stream))
+              print("OK:", f)
+          '
           else
             echo "ADVERTENCIA: Carpeta k8s/ no encontrada"
             exit 1
